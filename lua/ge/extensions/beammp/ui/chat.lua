@@ -124,6 +124,19 @@ local function textToColorAndText(text, nocolor)
     return txtList
 end
 
+--- Removes formatting codes that ImGui cannot render.
+--- @param text string The input text to be formatted.
+--- @return string Returns the text without unsupported formatting codes.
+local function stripUnsupportedCodes(text)
+    -- ImGui only supports colour changes; drop the codes it cannot represent.
+    text = text:gsub("%^%+%+", "")
+    text = text:gsub("%^%+", "")
+    text = text:gsub("%^#[%x][%x][%x][%x][%x][%x]", "")
+    text = text:gsub("%^@[%x][%x][%x][%x][%x][%x]", "")
+    text = text:gsub("%^[lmnopstxzASMCIRGBKW]", "")
+    return text
+end
+
 --- Formats a text string with color codes and returns a list of colored text segments for use in IMGUI.
 --- @param text string The input text to be formatted.
 --- @param nocolor boolean (optional) If true, all text segments will have the default color.
@@ -246,20 +259,33 @@ end
 --- @param id number The ID of the message.
 --- @param color string The color of the message.
 local function addMessage(username, message, id, color)
-    if(username == "Server") then
-        message = formatTextWithColor(message, false)
-    else
-        message = formatTextWithColor(message, true)
+    local isServerMessage = username == "Server"
+    local hideTimestamp = false
+    local hideServerPrefix = false
+
+    if isServerMessage then
+        -- ^t and ^x are per-message flags, not formatting styles.
+        hideTimestamp = message:find("^t", 1, true) ~= nil
+        hideServerPrefix = message:find("^x", 1, true) ~= nil
+        message = message:gsub("%^[tx]", "")
     end
 
+    message = stripUnsupportedCodes(message)
+    message = formatTextWithColor(message, not isServerMessage)
+
+    -- #838 (LAN): measure the "name: " prefix once here instead of every frame; read by render() and
+    -- recalculateChatHeight() as currentWidth/currentHeight (upstream's field names).
+    local prefixSize = imgui.CalcTextSize(username .. ": ")
     local messageTable = {
         username = username,
         color = color,
         message = message,
         sentTime = os.time(),
         id = #M.chatMessages + 1,
-        -- #838: measure the "name: " prefix once here instead of every frame
-        prefixWidth = imgui.CalcTextSize(username .. ": ").x
+        hideTimestamp = hideTimestamp,
+        hideServerPrefix = hideServerPrefix,
+        currentWidth = hideServerPrefix and 0 or prefixSize.x,
+        currentHeight = prefixSize.y
     }
     if messageTable.color then
         -- #838: convert the 0-255 color table to an ImVec4 once at add time
@@ -336,19 +362,26 @@ local function render()
 
             columnWidth = columnWidth - 10
             
-            if message.color then
-                imgui.TextColored(message.color, message.username) -- #838: ImVec4 pre-converted at add time
-                imgui.SameLine()
-            else
-                imgui.Text(message.username .. ": ")
-                imgui.SameLine()
+            if not message.hideServerPrefix then
+                if message.color then
+                    imgui.TextColored(message.color, message.username) -- #838: ImVec4 pre-converted at add time
+                    imgui.SameLine()
+                else
+                    imgui.Text(message.username .. ": ")
+                    imgui.SameLine()
+                end
             end
 
-            local currentWidth = message.prefixWidth -- #838: cached at add time
+            local currentWidth = message.currentWidth -- #838: cached at add time
 
             for _, v in ipairs(message.message) do
-                if (currentWidth + v.width <= columnWidth) then imgui.SameLine(currentWidth)
-                else currentWidth = 0 end
+                if (currentWidth + v.width <= columnWidth) then
+                    if currentWidth > 0 then
+                        imgui.SameLine(currentWidth)
+                    end
+                else
+                    currentWidth = 0
+                end
                 currentWidth = currentWidth + v.width
                 imgui.TextColored(v.color, v.text)
             end
@@ -358,7 +391,9 @@ local function render()
             end
 
             imgui.NextColumn()
-            imgui.Text(os.date("%H:%M", message.sentTime))
+            if not message.hideTimestamp then
+                imgui.Text(os.date("%H:%M", message.sentTime))
+            end
 
             imgui.Columns(1)
         end
