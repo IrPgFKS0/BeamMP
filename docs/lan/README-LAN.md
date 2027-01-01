@@ -347,6 +347,13 @@ updates, stays on in multiplayer. The server then does not need to send `beamng_
 their own active copy keeps using that, and a player without one gets the server's. Start the app without
 `--keep-mod`, or it does not install its copy. The server plugin (`main.lua`, step 2) is still needed.
 
+**Easiest start on a Windows host:** `start-earth-server.bat` (with `earth-update.ps1`, both from the `host/` folder,
+next to `start-server.bat`). It starts the Earth app, which updates itself and its mod, puts the server plugin
+`main.lua` at the version of the app that runs (from Earth's GitHub, your `G.` settings such as the time and the
+weather kept, the last 3 old files saved), then starts the host as usual. If the update does not work the host
+starts with the old plugin and says so. The app's path is set at the top of `earth-update.ps1`. The launcher itself
+knows nothing about Earth.
+
 **On the host, once, while the host is stopped:**
 
 1. Get `BeamNG.Earth-BeamMP-Server-<version>.zip` from the Earth release page. Copies of

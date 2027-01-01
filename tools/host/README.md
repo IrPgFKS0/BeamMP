@@ -10,10 +10,13 @@ that has `ServerConfig.toml` + `Resources/`):
 ├─ ServerConfig.toml
 ├─ Resources\
 ├─ start-server.bat         (from here)
-└─ pin-cores.ps1            (from here)
+├─ pin-cores.ps1            (from here)
+├─ start-earth-server.bat   (from here, only for BeamNG.Earth)
+└─ earth-update.ps1         (from here, only for BeamNG.Earth)
 ```
 
-Then just run **`start-server.bat`**. Other players join over the LAN with
+Then just run **`start-server.bat`**, or **`start-earth-server.bat`** to first update the BeamNG.Earth app and
+the server's Earth plugin (set the app's path at the top of `earth-update.ps1`). Other players join over the LAN with
 **Direct Connect → `<this-PC-LAN-IP>:<port>`** (default port 30814).
 
 ## What `--combined` is (and why it's one process + the game)
