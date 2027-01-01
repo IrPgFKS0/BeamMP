@@ -2,21 +2,26 @@
 #   1. starts the Earth app and answers Yes when its own updater asks to install a new version; the app installs its
 #      mod in mods/unpacked/beamng_earth. The updater stays on the track of the installed app: a dev build is offered
 #      the newest build, a release only releases. To change the track, put an exe of the other one in EarthDir.
-#   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs, from
-#      Earth's BeamNG.Earth-BeamMP-Server-<version>.zip if that is in EarthDir
-# This script downloads nothing itself.
+#   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs. Earth has no
+#      updater for it and the app does not contain it, so that one file comes from Earth's GitHub, tag v<version>;
+#      it is the only thing this script downloads. Your G. settings are kept.
+#   -PutMapBack (after the host started): ServerConfig.toml gets its own Map back, for start-server.bat
 # Exit code 0 = go on and start the host (also when the update did not work: the old plugin stays), 2 = do not start.
 param(
     [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
     [string]$ServerDir = "D:\BeamMP Server",
     [int]$WaitSeconds  = 900,       # for the Earth app to be ready, its update question and download included
+    [switch]$PutMapBack,
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
 $ErrorActionPreference = "Stop"
 $Port   = 47613                     # the Earth app listens here when it is ready
 $Keep   = "LISTED", "TIME", "TIME_SPEED", "WEATHER", "SHARE_STORE_MB", "SHARE_OUT_KBPS"   # your settings in main.lua
+$Repo   = "TecnaGamer/BeamNG.Earth"
 $Plugin = Join-Path $ServerDir "Resources\Server\BeamNGEarth\main.lua"
 $Backup = Join-Path $ServerDir "earth-plugin-backups"
+$Config = Join-Path $ServerDir "ServerConfig.toml"
+$MapNote = Join-Path $ServerDir "earth-map-before.txt"
 $Utf8   = New-Object System.Text.UTF8Encoding($false)
 
 function Say($text, $color = "Gray") { Write-Host "[Earth] $text" -ForegroundColor $color }
@@ -81,17 +86,13 @@ function Start-Earth {
 
 function Sync-Plugin($v) {
     if ($v -notmatch '^[0-9A-Za-z][0-9A-Za-z.\-]*$') { throw "unexpected version '$v'" }
-    $zip = Join-Path $EarthDir "BeamNG.Earth-BeamMP-Server-$v.zip"
-    if (-not (Test-Path -LiteralPath $zip)) { Say "server plugin left as it is: $(Split-Path $zip -Leaf) is not in $EarthDir"; return }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $z = [IO.Compression.ZipFile]::OpenRead($zip)
-    try {
-        $e = $z.GetEntry("Resources/Server/BeamNGEarth/main.lua")
-        if (-not $e) { throw "no plugin in $zip" }
-        $rd = New-Object IO.StreamReader($e.Open(), $Utf8)
-        try { $new = $rd.ReadToEnd() } finally { $rd.Dispose() }
-    } finally { $z.Dispose() }
-    if ($new -notmatch '(?m)^G\.PROTO') { throw "main.lua in $zip is not the plugin" }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/contents/beammp/Server/BeamNGEarth/main.lua?ref=v$v" -TimeoutSec 15 -UserAgent "earth-plugin-update"
+    $bytes = [Convert]::FromBase64String($r.content)
+    $sha = [Security.Cryptography.SHA1]::Create().ComputeHash($Utf8.GetBytes("blob $($bytes.Length)`0") + $bytes)
+    if ((-join ($sha | ForEach-Object { $_.ToString("x2") })) -ne $r.sha) { throw "the download is damaged" }
+    $new = $Utf8.GetString($bytes)
+    if ($new -notmatch '(?m)^G\.PROTO') { throw "the download is not the plugin" }
 
     if (Test-Path -LiteralPath $Plugin) {
         $old = [IO.File]::ReadAllText($Plugin, $Utf8)
@@ -114,12 +115,37 @@ function Sync-Plugin($v) {
     Say "server plugin updated to $v (old versions: $Backup)" Green
 }
 
+# The server writes the map it was started with (BEAMMP_MAP, start-earth-server.bat) into ServerConfig.toml when it starts.
+# Its own map is noted before that and put back once the server is up, so start-server.bat keeps starting on that one.
+function Get-MapLine { [regex]::Match([IO.File]::ReadAllText($Config, $Utf8), '(?m)^Map[ \t]*=[^\r\n]*') }
+function Save-Map {
+    $m = Get-MapLine
+    if ($m.Success -and $m.Value -notmatch '/beamng_earth/') { [IO.File]::WriteAllText($MapNote, $m.Value, $Utf8) }
+}
+function Restore-Map {
+    if (-not (Test-Path -LiteralPath $MapNote)) { return }
+    $end = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $end -and (Get-MapLine).Value -notmatch '/beamng_earth/') { Start-Sleep -Milliseconds 500 }
+    $m = Get-MapLine
+    if ($m.Value -match '/beamng_earth/') {
+        $t = [IO.File]::ReadAllText($Config, $Utf8)
+        [IO.File]::WriteAllText($Config, $t.Remove($m.Index, $m.Length).Insert($m.Index, [IO.File]::ReadAllText($MapNote, $Utf8)), $Utf8)
+    }
+    Remove-Item -LiteralPath $MapNote
+}
+
+if ($PutMapBack) {
+    try { Restore-Map } catch { Say "ServerConfig.toml keeps the Earth map: $($_.Exception.Message)" Yellow }
+    exit 0
+}
+
 try {
     if (-not $Version) {
         if (Get-Process -Name "BeamNG.drive*", "BeamMP-Combined", "BeamMP-Server*" -ErrorAction SilentlyContinue) {
             Say "BeamNG or the BeamMP host is already running. Close it first." Red
             exit 2
         }
+        Save-Map
         $Version = Start-Earth
     }
     if ($Version) { Sync-Plugin $Version } else { Say "the server plugin was not checked" Yellow }

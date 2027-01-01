@@ -348,13 +348,18 @@ their own active copy keeps using that, and a player without one gets the server
 `--keep-mod`, or it does not install its copy. The server plugin (`main.lua`, step 2) is still needed.
 
 **Easiest start on a Windows host:** `start-earth-server.bat` (with `earth-update.ps1`, both from the `host/` folder,
-next to `start-server.bat`). It starts the Earth app, answers Yes when
-Earth's own updater offers a new version, then starts the host as usual. The updater stays on the track of the
-installed app (dev build or release); put an exe of the other track in the folder once to change it. The app does not contain the server plugin: when Earth's
-`BeamNG.Earth-BeamMP-Server-<version>.zip` of the running version is in Downloads, the script installs `main.lua` from
-it (your `G.` settings such as the time and the weather kept, the last 3 old files saved), else the plugin stays as it
-is. The script downloads nothing. The app's folder is set at the top of `earth-update.ps1`. Keep every PC on the same
-Earth version. The launcher itself knows nothing about Earth.
+next to `start-server.bat`). In order it
+
+1. starts the Earth app and answers Yes when Earth's own updater offers a new version (Earth has no option for that).
+   The app installs its mod in `mods/unpacked/beamng_earth`. The updater stays on the track of the installed app (dev
+   build or release); put an exe of the other track in the folder once to change it;
+2. puts the server plugin `main.lua` at the version of the app that runs. Earth has no updater for that file and the app
+   does not contain it, so it comes from Earth's GitHub, the only thing the script downloads. Your `G.` settings such as
+   the time and the weather are kept, and the last 3 old files saved. If that fails the host starts with the old one;
+3. starts the host as usual, on the Earth map. `Map` in ServerConfig.toml stays what it was for `start-server.bat`.
+
+The app's folder is set at the top of `earth-update.ps1`. Keep every PC on the same Earth version. The launcher itself
+knows nothing about Earth.
 
 **On the host, once, while the host is stopped:**
 

@@ -1,16 +1,18 @@
 @echo off
 REM ============================================================================
-REM  BeamNG.Earth + BeamMP COMBINED HOST
-REM  1. starts the BeamNG.Earth app; its own updater installs new versions
-REM  2. updates the server's plugin from Earth's server zip, if it is in Downloads
-REM  3. starts the host with start-server.bat, as usual
+REM  BeamNG.Earth + BeamMP COMBINED HOST  (without Earth: start-server.bat)
+REM  1. starts the BeamNG.Earth app; its own updater installs new versions of the
+REM     app and of its mod (mods\unpacked\beamng_earth)
+REM  2. updates the server's Earth plugin to the same version
+REM  3. starts the host with start-server.bat, on the Earth map
 REM  The Earth window stays open while you play; close it when you are done.
 REM  Settings (folder of the Earth app): top of earth-update.ps1
-REM  Without Earth: use start-server.bat directly.
 REM ============================================================================
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0earth-update.ps1"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0earth-update.ps1"
 if errorlevel 2 (
     pause
     exit /b 2
 )
+set "BEAMMP_MAP=/levels/beamng_earth/info.json"
 call "%~dp0start-server.bat"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0earth-update.ps1" -PutMapBack
