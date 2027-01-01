@@ -22,9 +22,9 @@ p13h127 + exe p13h49 (2027-01-01) needed BOTH the new `BeamMP.zip` and the new e
   not need to send `beamng_earth.zip`. Every player needs the same Earth version. The unused port 47621 code is gone.
 - **Upstream:** mod v4.23.2 (BeamNG 0.41) and its chat formatting codes; launcher v2.8.1 (`--user-path` on Linux), and
   Steam installed as a Snap is found (upstream #282).
-- Verified: smoke gate 17/17 on BeamNG 0.41; the mod transfer test on the Windows and the Linux launcher; a two-player
-  Earth session with a Windows p13h127 host and a Linux client still on p13h126. Not run yet: two machines both on
-  p13h127 or newer, and a Linux host.
+- Verified: smoke gate 17/17 on BeamNG 0.41; the mod transfer test on the Windows and the Linux launcher; two-player
+  Earth sessions, the last two with p13h128 + exe p13h51 on both machines (Windows host, Linux client with `--server`).
+  Not run yet: a Linux host, and a long or fast drive with two players.
 
 The notes of the earlier releases follow.
 
