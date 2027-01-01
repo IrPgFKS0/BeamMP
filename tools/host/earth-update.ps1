@@ -1,18 +1,19 @@
 # Keeps BeamNG.Earth current on the host before BeamMP starts. Called by start-earth-server.bat; not part of the launcher.
-#   1. downloads the newest Earth app of your channel, checks it, and starts it (it installs its mod in mods/unpacked/beamng_earth)
-#   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs
+#   1. starts the Earth app and answers Yes when its own updater asks to install a new version; the app installs its
+#      mod in mods/unpacked/beamng_earth. The updater stays on the track of the installed app: a dev build is offered
+#      the newest build, a release only releases. To change the track, put an exe of the other one in EarthDir.
+#   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs, from
+#      Earth's BeamNG.Earth-BeamMP-Server-<version>.zip if that is in EarthDir
+# This script downloads nothing itself.
 # Exit code 0 = go on and start the host (also when the update did not work: the old plugin stays), 2 = do not start.
 param(
     [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
-    [ValidateSet("dev", "stable")]
-    [string]$Channel   = "dev",     # dev = the newest build of any kind, stable = no development builds
     [string]$ServerDir = "D:\BeamMP Server",
-    [int]$WaitSeconds  = 180,       # for the Earth app to be ready
+    [int]$WaitSeconds  = 900,       # for the Earth app to be ready, its update question and download included
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
 $ErrorActionPreference = "Stop"
 $Port   = 47613                     # the Earth app listens here when it is ready
-$Repo   = "TecnaGamer/BeamNG.Earth"
 $Keep   = "LISTED", "TIME", "TIME_SPEED", "WEATHER", "SHARE_STORE_MB", "SHARE_OUT_KBPS"   # your settings in main.lua
 $Plugin = Join-Path $ServerDir "Resources\Server\BeamNGEarth\main.lua"
 $Backup = Join-Path $ServerDir "earth-plugin-backups"
@@ -26,48 +27,42 @@ function Get-Plain($text) {         # the file without your settings and line en
     $text.Replace("`r`n", "`n")
 }
 
-function Get-Sha256($path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
-
-# The newest release of the channel, downloaded beside the others. Checked with the SHA-256 GitHub publishes.
-function Update-App {
-    $all = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=30" -TimeoutSec 15 -UserAgent "earth-plugin-update"
-    foreach ($rel in $all) {
-        if ($rel.draft -or ($Channel -eq "stable" -and $rel.prerelease)) { continue }
-        $name = "BeamNG.Earth-$($rel.tag_name -replace '^v').exe"
-        $a = $rel.assets | Where-Object { $_.name -ceq $name -and $_.digest -match '^sha256:[0-9a-f]{64}$' } | Select-Object -First 1
-        if ($a) { break }
+# The updater asks in a system message box. Only that one is answered: a Yes/No box of the Earth app naming two versions.
+Add-Type -Namespace Earth -Name Box -MemberDefinition @"
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+"@
+function Confirm-Update {
+    $h = [IntPtr]::Zero
+    while (($h = [Earth.Box]::FindWindowEx([IntPtr]::Zero, $h, "#32770", [NullString]::Value)) -ne [IntPtr]::Zero) {
+        $id = [uint32]0; [void][Earth.Box]::GetWindowThreadProcessId($h, [ref]$id)
+        if ((Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName -notlike "BeamNG.Earth*") { continue }
+        if ([Earth.Box]::GetDlgItem($h, 6) -eq [IntPtr]::Zero) { continue }        # no Yes button
+        $sb = New-Object Text.StringBuilder 2000
+        [void][Earth.Box]::SendMessage([Earth.Box]::GetDlgItem($h, 0xFFFF), 0x000D, [IntPtr]2000, $sb)   # WM_GETTEXT
+        if ([regex]::Matches($sb.ToString(), '\d+\.\d+\.\d+').Count -lt 2) { continue }
+        Say ("the app asks: " + ($sb.ToString() -replace '\s+', ' ') + "  -> Yes") Green
+        [void][Earth.Box]::PostMessage($h, 0x0111, [IntPtr]6, [IntPtr]::Zero)      # WM_COMMAND, IDYES
+        Start-Sleep -Seconds 1
     }
-    if (-not $a) { throw "no Earth app found in the releases" }
-    if ($name -notmatch '^BeamNG\.Earth-[0-9A-Za-z.\-]+\.exe$' -or -not $a.browser_download_url.StartsWith("https://github.com/$Repo/releases/download/")) { throw "unexpected release file '$name'" }
-    $exe = Join-Path $EarthDir $name
-    if ((Test-Path -LiteralPath $exe) -and (Get-Item -LiteralPath $exe).Length -eq $a.size) { Say "the app is current ($name)" Green; return $exe }
-    Say "downloading $name ($([Math]::Round($a.size / 1MB)) MB)..."
-    & curl.exe --silent --show-error --fail --location --connect-timeout 15 --max-time 1800 --output "$exe.part" $a.browser_download_url
-    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath "$exe.part" -ErrorAction SilentlyContinue; throw "the download failed (curl $LASTEXITCODE)" }
-    if ((Get-Sha256 "$exe.part") -ne $a.digest.Substring(7)) { Remove-Item -LiteralPath "$exe.part"; throw "the download does not match GitHub's SHA-256; deleted" }
-    Move-Item -LiteralPath "$exe.part" $exe -Force
-    Say "the app is updated to $name" Green
-    return $exe
 }
 
 function Start-Earth {
     if (Get-PortOwner) {
         Say "the app is already running"
     } else {
-        # the current version first, then what is there, newest first (no internet, or Windows blocks the new one)
-        $exes = @()
-        try { $exes += Update-App } catch { Say "app update not done: $($_.Exception.Message)" Yellow }
-        $exes += @(Get-ChildItem $EarthDir -Filter "BeamNG.Earth-*.exe" | Sort-Object LastWriteTime -Descending | ForEach-Object FullName)
-        $started = $false
-        foreach ($exe in ($exes | Select-Object -Unique)) {
-            try { Start-Process -FilePath $exe -ArgumentList "--no-game", "--no-beammp", "--no-update-check"; $started = $true; Say "starting $(Split-Path $exe -Leaf)"; break }
-            catch { Say "could not start $(Split-Path $exe -Leaf): $($_.Exception.Message)" Yellow }
-        }
-        if (-not $started) { Say "no Earth app could be started from $EarthDir (EarthDir in earth-update.ps1)" Yellow; return "" }
-        # The app can hand over to another copy of itself: ready = the same process has held the port for 4 s.
+        $exe = Get-ChildItem $EarthDir -Filter "BeamNG.Earth-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $exe) { Say "no BeamNG.Earth-*.exe in $EarthDir (EarthDir in earth-update.ps1)" Yellow; return "" }
+        Say "starting $($exe.Name)"
+        Start-Process -FilePath $exe.FullName -ArgumentList "--no-game", "--no-beammp"
+        # After an update the app starts again as the new version: ready = the same process has held the port for 4 s.
         $owner = $null; $since = Get-Date; $end = (Get-Date).AddSeconds($WaitSeconds); $seen = $false; $ready = $false; $gone = 0
         while ((Get-Date) -lt $end) {
             Start-Sleep -Milliseconds 500
+            Confirm-Update
             $now = Get-PortOwner
             if ($now -ne $owner) { $owner = $now; $since = Get-Date }
             if ($owner -and ((Get-Date) - $since).TotalSeconds -ge 4) { $ready = $true; break }
@@ -86,13 +81,17 @@ function Start-Earth {
 
 function Sync-Plugin($v) {
     if ($v -notmatch '^[0-9A-Za-z][0-9A-Za-z.\-]*$') { throw "unexpected version '$v'" }
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/contents/beammp/Server/BeamNGEarth/main.lua?ref=v$v" -TimeoutSec 15 -UserAgent "earth-plugin-update"
-    $bytes = [Convert]::FromBase64String($r.content)
-    $sha = [Security.Cryptography.SHA1]::Create().ComputeHash($Utf8.GetBytes("blob $($bytes.Length)`0") + $bytes)
-    if ((-join ($sha | ForEach-Object { $_.ToString("x2") })) -ne $r.sha) { throw "the download is damaged" }
-    $new = $Utf8.GetString($bytes)
-    if ($new -notmatch '(?m)^G\.PROTO') { throw "the download is not the plugin" }
+    $zip = Join-Path $EarthDir "BeamNG.Earth-BeamMP-Server-$v.zip"
+    if (-not (Test-Path -LiteralPath $zip)) { Say "server plugin left as it is: $(Split-Path $zip -Leaf) is not in $EarthDir"; return }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $e = $z.GetEntry("Resources/Server/BeamNGEarth/main.lua")
+        if (-not $e) { throw "no plugin in $zip" }
+        $rd = New-Object IO.StreamReader($e.Open(), $Utf8)
+        try { $new = $rd.ReadToEnd() } finally { $rd.Dispose() }
+    } finally { $z.Dispose() }
+    if ($new -notmatch '(?m)^G\.PROTO') { throw "main.lua in $zip is not the plugin" }
 
     if (Test-Path -LiteralPath $Plugin) {
         $old = [IO.File]::ReadAllText($Plugin, $Utf8)

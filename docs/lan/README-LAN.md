@@ -348,13 +348,13 @@ their own active copy keeps using that, and a player without one gets the server
 `--keep-mod`, or it does not install its copy. The server plugin (`main.lua`, step 2) is still needed.
 
 **Easiest start on a Windows host:** `start-earth-server.bat` (with `earth-update.ps1`, both from the `host/` folder,
-next to `start-server.bat`). It downloads the newest Earth app if there is one (checked
-against GitHub's SHA-256) and starts it, the app installs its mod, then the script puts the server plugin
-`main.lua` at the version of the app that runs (from Earth's GitHub, your `G.` settings such as the time and the
-weather kept, the last 3 old files saved), then starts the host as usual. If the update does not work the host
-starts with the old plugin and says so. The app's folder and
-the channel (`dev` = newest build of any kind, `stable`) are set at the top of `earth-update.ps1`. Keep every PC on the same Earth version. The launcher itself
-knows nothing about Earth.
+next to `start-server.bat`). It starts the Earth app, answers Yes when
+Earth's own updater offers a new version, then starts the host as usual. The updater stays on the track of the
+installed app (dev build or release); put an exe of the other track in the folder once to change it. The app does not contain the server plugin: when Earth's
+`BeamNG.Earth-BeamMP-Server-<version>.zip` of the running version is in Downloads, the script installs `main.lua` from
+it (your `G.` settings such as the time and the weather kept, the last 3 old files saved), else the plugin stays as it
+is. The script downloads nothing. The app's folder is set at the top of `earth-update.ps1`. Keep every PC on the same
+Earth version. The launcher itself knows nothing about Earth.
 
 **On the host, once, while the host is stopped:**
 
