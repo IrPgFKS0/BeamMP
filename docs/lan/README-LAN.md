@@ -362,7 +362,8 @@ next to `start-server.bat`). In order it
 swaps, steadier game speed). Earth only patches a game that is already running, so its window closes once the mod is
 installed and opens again when the game runs; it closes with the game. Close an open Earth app before starting it.
 
-The app's folder is set at the top of `earth-update.ps1`. Keep every PC on the same Earth version. The launcher itself
+Keep the `BeamNG.Earth-<version>.exe` in the server folder too, next to these scripts: they start the newest one there,
+and Earth's updater downloads new versions beside it. Keep every PC on the same Earth version. The launcher itself
 knows nothing about Earth.
 
 **On the host, once, while the host is stopped:**

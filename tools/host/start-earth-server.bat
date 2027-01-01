@@ -7,7 +7,7 @@ REM  2. updates the server's Earth plugin to the same version
 REM  3. starts the host with start-server.bat, on the Earth map
 REM  The Earth window stays open while you play; close it when you are done.
 REM  start-earth-server-patched.bat does the same with Earth's engine patches.
-REM  Settings (folder of the Earth app): top of earth-update.ps1
+REM  Keep the BeamNG.Earth exe in this folder; updates are downloaded here too.
 REM ============================================================================
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0earth-update.ps1" %EARTH_ARGS%
 if errorlevel 2 (

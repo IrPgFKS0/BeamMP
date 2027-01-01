@@ -10,13 +10,15 @@
 #      mod is installed, and -AfterHost starts it without --no-game once the game runs.
 # Exit code 0 = go on and start the host (also when the update did not work: the old plugin stays), 2 = do not start.
 param(
-    [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
-    [string]$ServerDir = "D:\BeamMP Server",
+    [string]$EarthDir,              # where the BeamNG.Earth-<version>.exe files are; default: this script's folder
+    [string]$ServerDir,             # the BeamMP server folder; default: this script's folder
     [switch]$AfterHost,
     [switch]$Patches,
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
 $ErrorActionPreference = "Stop"
+if (-not $ServerDir) { $ServerDir = $PSScriptRoot }
+if (-not $EarthDir)  { $EarthDir = $PSScriptRoot }     # Earth's updater puts a new version next to the one that runs
 $Port   = 47613                     # the Earth app listens here when it is ready
 $Keep   = "LISTED", "TIME", "TIME_SPEED", "WEATHER", "SHARE_STORE_MB", "SHARE_OUT_KBPS"   # your settings in main.lua
 $Repo   = "TecnaGamer/BeamNG.Earth"

@@ -1,8 +1,14 @@
 # BeamMP LAN Fork — Release
 
-**Build:** mod `4.23.2-LAN p13h127` · combined host exe `p13h49` · **for BeamNG 0.41.0** (and 0.40.x)
+**Build:** mod `4.23.2-LAN p13h128` · combined host exe `p13h50` · **for BeamNG 0.41.0** (and 0.40.x)
 
-p13h127 + exe p13h49 (2027-01-01) needs BOTH the new `BeamMP.zip` and the new exe on every machine:
+p13h128 + exe p13h50 fix three things found while testing p13h127 (below), and need BOTH files on every machine:
+
+- The first connect sometimes ended at once ("Connection Terminated"): a menu refresh ended the join that was starting.
+- A player sometimes joined as "Player_xxxx" instead of their own name.
+- A Linux launcher started again within a minute no longer waits for its port (`bind failed with error: 98`).
+
+p13h127 + exe p13h49 (2027-01-01) needed BOTH the new `BeamMP.zip` and the new exe on every machine:
 
 - **Mods install before the game starts.** The host (`--combined`) takes them from its own `Resources/Client`; a client
   started with `--server <host[:port]>` downloads them from that server. No game restart or reload for an updated mod.
@@ -12,10 +18,8 @@ p13h127 + exe p13h49 (2027-01-01) needs BOTH the new `BeamMP.zip` and the new ex
 - **Upstream:** mod v4.23.2 (BeamNG 0.41) and its chat formatting codes; launcher v2.8.1 (`--user-path` on Linux), and
   Steam installed as a Snap is found (upstream #282).
 - Verified: smoke gate 17/17 on BeamNG 0.41; the mod transfer test on the Windows and the Linux launcher; a two-player
-  Earth session with a Windows p13h127 host and a Linux client still on p13h126. Not run yet: two machines both on this
-  build, and a Linux host.
-- Known: a Linux launcher started again within about a minute of closing can log `(Core) bind failed with error: 98`
-  until the system frees its port; it then goes on by itself. Older builds do the same.
+  Earth session with a Windows p13h127 host and a Linux client still on p13h126. Not run yet: two machines both on
+  p13h127 or newer, and a Linux host.
 
 The notes of the earlier releases follow.
 
