@@ -28,5 +28,7 @@ REM    stops time-slicing against the game's physics threads. Tune $Reserve in
 REM    pin-cores.ps1 (default 2 logical processors; 1 on a small CPU).
 REM ============================================================================
 cd /d "%~dp0"
+REM  Serve this PC's own BeamMP.zip: players who start their launcher with --server get it before their game starts.
+if exist "BeamMP.zip" copy /y "BeamMP.zip" "Resources\Client\BeamMP.zip" >nul || echo WARNING: BeamMP.zip could not be copied to Resources\Client, players get the previous one.
 start "BeamMP Combined Host" /high "BeamMP-Combined.exe" --combined
 start "" /min powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0pin-cores.ps1"

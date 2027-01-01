@@ -281,7 +281,9 @@ runs as a normal child process and other players join over the LAN as usual.
    repo's [`host/`](../../tools/host/) folder — `start-server.bat` and `pin-cores.ps1`.
 2. Run **`start-server.bat`**. It launches `BeamMP-Combined.exe --combined` and a
    CPU-pinning helper (see below). The host's BeamNG starts automatically.
-3. Other players: put `BeamMP.zip` next to *their* launcher, run it, and
+   `start-server.bat` also serves the host's `BeamMP.zip`: a launcher started with `--server <host>` gets it before the
+   game starts and needs no copy of its own.
+3. Other players: put `BeamMP.zip` next to *their* launcher (not needed with `--server`), run it, and
    **Multiplayer → Direct Connect → `<host-LAN-IP>:30814`**.
 
 > **CPU pinning matters here (it's the host-side drift lever).** `pin-cores.ps1`
