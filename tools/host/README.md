@@ -16,7 +16,7 @@ that has `ServerConfig.toml` + `Resources/`):
 ```
 
 Then just run **`start-server.bat`**, or **`start-earth-server.bat`** to first update the BeamNG.Earth app and
-the server's Earth plugin (set the app's path at the top of `earth-update.ps1`). Other players join over the LAN with
+the server's Earth plugin (set the app's folder and channel at the top of `earth-update.ps1`). Other players join over the LAN with
 **Direct Connect → `<this-PC-LAN-IP>:<port>`** (default port 30814).
 
 ## What `--combined` is (and why it's one process + the game)

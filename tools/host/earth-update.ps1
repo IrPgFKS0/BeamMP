@@ -1,11 +1,13 @@
 # Keeps BeamNG.Earth current on the host before BeamMP starts. Called by start-earth-server.bat; not part of the launcher.
-#   1. starts the Earth app (it offers its own updates and installs its mod in mods/unpacked/beamng_earth)
+#   1. downloads the newest Earth app of your channel, checks it, and starts it (it installs its mod in mods/unpacked/beamng_earth)
 #   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs
 # Exit code 0 = go on and start the host (also when the update did not work: the old plugin stays), 2 = do not start.
 param(
-    [string]$EarthExe  = "C:\Users\modde\Downloads\BeamNG.Earth-1.11.6-beta.exe",   # keep starting this one: after an update it starts the new version itself
+    [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
+    [ValidateSet("dev", "stable")]
+    [string]$Channel   = "dev",     # dev = the newest build of any kind, stable = no development builds
     [string]$ServerDir = "D:\BeamMP Server",
-    [int]$WaitSeconds  = 300,       # for the Earth app, its update question included
+    [int]$WaitSeconds  = 180,       # for the Earth app to be ready
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
 $ErrorActionPreference = "Stop"
@@ -24,14 +26,45 @@ function Get-Plain($text) {         # the file without your settings and line en
     $text.Replace("`r`n", "`n")
 }
 
+function Get-Sha256($path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+
+# The newest release of the channel, downloaded beside the others. Checked with the SHA-256 GitHub publishes.
+function Update-App {
+    $all = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=30" -TimeoutSec 15 -UserAgent "earth-plugin-update"
+    foreach ($rel in $all) {
+        if ($rel.draft -or ($Channel -eq "stable" -and $rel.prerelease)) { continue }
+        $name = "BeamNG.Earth-$($rel.tag_name -replace '^v').exe"
+        $a = $rel.assets | Where-Object { $_.name -ceq $name -and $_.digest -match '^sha256:[0-9a-f]{64}$' } | Select-Object -First 1
+        if ($a) { break }
+    }
+    if (-not $a) { throw "no Earth app found in the releases" }
+    if ($name -notmatch '^BeamNG\.Earth-[0-9A-Za-z.\-]+\.exe$' -or -not $a.browser_download_url.StartsWith("https://github.com/$Repo/releases/download/")) { throw "unexpected release file '$name'" }
+    $exe = Join-Path $EarthDir $name
+    if ((Test-Path -LiteralPath $exe) -and (Get-Item -LiteralPath $exe).Length -eq $a.size) { Say "the app is current ($name)" Green; return $exe }
+    Say "downloading $name ($([Math]::Round($a.size / 1MB)) MB)..."
+    & curl.exe --silent --show-error --fail --location --connect-timeout 15 --max-time 1800 --output "$exe.part" $a.browser_download_url
+    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath "$exe.part" -ErrorAction SilentlyContinue; throw "the download failed (curl $LASTEXITCODE)" }
+    if ((Get-Sha256 "$exe.part") -ne $a.digest.Substring(7)) { Remove-Item -LiteralPath "$exe.part"; throw "the download does not match GitHub's SHA-256; deleted" }
+    Move-Item -LiteralPath "$exe.part" $exe -Force
+    Say "the app is updated to $name" Green
+    return $exe
+}
+
 function Start-Earth {
     if (Get-PortOwner) {
         Say "the app is already running"
     } else {
-        if (-not (Test-Path -LiteralPath $EarthExe)) { Say "app not found: $EarthExe (set EarthExe in earth-update.ps1)" Yellow; return "" }
-        Say "starting the app; if it offers an update, answer in its window"
-        Start-Process -FilePath $EarthExe -ArgumentList "--no-game", "--no-beammp"
-        # After an update the app starts a second time: ready = the same process has held the port for 4 s.
+        # the current version first, then what is there, newest first (no internet, or Windows blocks the new one)
+        $exes = @()
+        try { $exes += Update-App } catch { Say "app update not done: $($_.Exception.Message)" Yellow }
+        $exes += @(Get-ChildItem $EarthDir -Filter "BeamNG.Earth-*.exe" | Sort-Object LastWriteTime -Descending | ForEach-Object FullName)
+        $started = $false
+        foreach ($exe in ($exes | Select-Object -Unique)) {
+            try { Start-Process -FilePath $exe -ArgumentList "--no-game", "--no-beammp", "--no-update-check"; $started = $true; Say "starting $(Split-Path $exe -Leaf)"; break }
+            catch { Say "could not start $(Split-Path $exe -Leaf): $($_.Exception.Message)" Yellow }
+        }
+        if (-not $started) { Say "no Earth app could be started from $EarthDir (EarthDir in earth-update.ps1)" Yellow; return "" }
+        # The app can hand over to another copy of itself: ready = the same process has held the port for 4 s.
         $owner = $null; $since = Get-Date; $end = (Get-Date).AddSeconds($WaitSeconds); $seen = $false; $ready = $false; $gone = 0
         while ((Get-Date) -lt $end) {
             Start-Sleep -Milliseconds 500
