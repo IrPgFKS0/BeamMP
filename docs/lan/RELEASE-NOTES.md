@@ -1,8 +1,13 @@
 # BeamMP LAN Fork — Release
 
-**Build:** mod `4.23.2-LAN p13h128` · combined host exe `p13h50` · **for BeamNG 0.41.0** (and 0.40.x)
+**Build:** mod `4.23.2-LAN p13h128` · combined host exe `p13h51` · **for BeamNG 0.41.0** (and 0.40.x)
 
-p13h128 + exe p13h50 fix three things found while testing p13h127 (below), and need BOTH files on every machine:
+**`BeamMP.zip` from the server (exe p13h51):** `start-server.bat` lists the host's `BeamMP.zip` with its mods. A launcher
+started with `--server <host>` installs it before the game starts and needs no copy of its own. Without `--server` the
+launcher ignores it and uses the copy beside it, as before. Give every player p13h51: an older launcher without `--server`
+would replace the zip while its game runs.
+
+p13h128 + exe p13h50 fix three things found while testing p13h127 (below):
 
 - The first connect sometimes ended at once ("Connection Terminated"): a menu refresh ended the join that was starting.
 - A player sometimes joined as "Player_xxxx" instead of their own name.

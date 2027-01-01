@@ -282,7 +282,7 @@ runs as a normal child process and other players join over the LAN as usual.
 2. Run **`start-server.bat`**. It launches `BeamMP-Combined.exe --combined` and a
    CPU-pinning helper (see below). The host's BeamNG starts automatically.
    `start-server.bat` also serves the host's `BeamMP.zip`: a launcher started with `--server <host>` gets it before the
-   game starts and needs no copy of its own.
+   game starts and needs no copy of its own. Without `--server` a launcher uses its own copy (p13h51 or newer).
 3. Other players: put `BeamMP.zip` next to *their* launcher (not needed with `--server`), run it, and
    **Multiplayer → Direct Connect → `<host-LAN-IP>:30814`**.
 
