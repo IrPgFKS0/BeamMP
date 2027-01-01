@@ -1,8 +1,8 @@
 @echo off
 REM ============================================================================
 REM  BeamNG.Earth + BeamMP COMBINED HOST  (without Earth: start-server.bat)
-REM  1. starts the BeamNG.Earth app; its own updater installs new versions of the
-REM     app and of its mod (mods\unpacked\beamng_earth)
+REM  1. starts the BeamNG.Earth app and waits until it is ready; its own updater
+REM     offers new versions (answer in its window) and the app installs its mod
 REM  2. updates the server's Earth plugin to the same version
 REM  3. starts the host with start-server.bat, on the Earth map
 REM  The Earth window stays open while you play; close it when you are done.

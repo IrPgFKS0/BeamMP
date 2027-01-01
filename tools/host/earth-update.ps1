@@ -1,7 +1,6 @@
 # Keeps BeamNG.Earth current on the host before BeamMP starts. Called by start-earth-server.bat; not part of the launcher.
-#   1. starts the Earth app and answers Yes when its own updater asks to install a new version; the app installs its
-#      mod in mods/unpacked/beamng_earth. The updater stays on the track of the installed app: a dev build is offered
-#      the newest build, a release only releases. To change the track, put an exe of the other one in EarthDir.
+#   1. starts the Earth app and waits until it is ready. You answer its update question; the app installs its mod in
+#      mods/unpacked/beamng_earth. The updater stays on the track of the installed app (dev build or release).
 #   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs. Earth has no
 #      updater for it and the app does not contain it, so that one file comes from Earth's GitHub, tag v<version>;
 #      it is the only thing this script downloads. Your G. settings are kept.
@@ -10,7 +9,6 @@
 param(
     [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
     [string]$ServerDir = "D:\BeamMP Server",
-    [int]$WaitSeconds  = 900,       # for the Earth app to be ready, its update question and download included
     [switch]$PutMapBack,
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
@@ -32,49 +30,25 @@ function Get-Plain($text) {         # the file without your settings and line en
     $text.Replace("`r`n", "`n")
 }
 
-# The updater asks in a system message box. Only that one is answered: a Yes/No box of the Earth app naming two versions.
-Add-Type -Namespace Earth -Name Box -MemberDefinition @"
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
-[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-"@
-function Confirm-Update {
-    $h = [IntPtr]::Zero
-    while (($h = [Earth.Box]::FindWindowEx([IntPtr]::Zero, $h, "#32770", [NullString]::Value)) -ne [IntPtr]::Zero) {
-        $id = [uint32]0; [void][Earth.Box]::GetWindowThreadProcessId($h, [ref]$id)
-        if ((Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName -notlike "BeamNG.Earth*") { continue }
-        if ([Earth.Box]::GetDlgItem($h, 6) -eq [IntPtr]::Zero) { continue }        # no Yes button
-        $sb = New-Object Text.StringBuilder 2000
-        [void][Earth.Box]::SendMessage([Earth.Box]::GetDlgItem($h, 0xFFFF), 0x000D, [IntPtr]2000, $sb)   # WM_GETTEXT
-        if ([regex]::Matches($sb.ToString(), '\d+\.\d+\.\d+').Count -lt 2) { continue }
-        Say ("the app asks: " + ($sb.ToString() -replace '\s+', ' ') + "  -> Yes") Green
-        [void][Earth.Box]::PostMessage($h, 0x0111, [IntPtr]6, [IntPtr]::Zero)      # WM_COMMAND, IDYES
-        Start-Sleep -Seconds 1
-    }
-}
-
 function Start-Earth {
     if (Get-PortOwner) {
         Say "the app is already running"
     } else {
         $exe = Get-ChildItem $EarthDir -Filter "BeamNG.Earth-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if (-not $exe) { Say "no BeamNG.Earth-*.exe in $EarthDir (EarthDir in earth-update.ps1)" Yellow; return "" }
-        Say "starting $($exe.Name)"
+        Say "starting $($exe.Name); if it offers an update, answer in its window. The host starts after that."
         Start-Process -FilePath $exe.FullName -ArgumentList "--no-game", "--no-beammp"
-        # After an update the app starts again as the new version: ready = the same process has held the port for 4 s.
-        $owner = $null; $since = Get-Date; $end = (Get-Date).AddSeconds($WaitSeconds); $seen = $false; $ready = $false; $gone = 0
-        while ((Get-Date) -lt $end) {
+        # Waits as long as the app is open: for your answer, the download, and its restart as the new version.
+        # Ready = the same process has held the port for 4 s.
+        $owner = $null; $since = Get-Date; $gone = 0
+        while ($true) {
             Start-Sleep -Milliseconds 500
-            Confirm-Update
             $now = Get-PortOwner
             if ($now -ne $owner) { $owner = $now; $since = Get-Date }
-            if ($owner -and ((Get-Date) - $since).TotalSeconds -ge 4) { $ready = $true; break }
-            if (Get-Process -Name "BeamNG.Earth*" -ErrorAction SilentlyContinue) { $seen = $true; $gone = 0 } elseif ($seen) { $gone++ }
-            if ($gone -ge 20) { break }     # closed for 10 s
+            if ($owner -and ((Get-Date) - $since).TotalSeconds -ge 4) { break }
+            if (Get-Process -Name "BeamNG.Earth*" -ErrorAction SilentlyContinue) { $gone = 0 } else { $gone++ }
+            if ($gone -ge 20) { Say "the app was closed or did not start" Yellow; return "" }     # gone for 10 s
         }
-        if (-not $ready) { Say "the app is not ready (closed, blocked, or no answer after $WaitSeconds s)" Yellow; return "" }
     }
     # The app unpacks itself into %TEMP%\_MEI..., with a VERSION file; the newest folder belongs to the newest start.
     $file = Get-ChildItem $env:TEMP -Directory -Filter "_MEI*" | Sort-Object CreationTime -Descending |

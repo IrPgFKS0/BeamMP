@@ -350,7 +350,7 @@ their own active copy keeps using that, and a player without one gets the server
 **Easiest start on a Windows host:** `start-earth-server.bat` (with `earth-update.ps1`, both from the `host/` folder,
 next to `start-server.bat`). In order it
 
-1. starts the Earth app and answers Yes when Earth's own updater offers a new version (Earth has no option for that).
+1. starts the Earth app and waits: answer its question when it offers a new version, the rest goes on by itself.
    The app installs its mod in `mods/unpacked/beamng_earth`. The updater stays on the track of the installed app (dev
    build or release); put an exe of the other track in the folder once to change it;
 2. puts the server plugin `main.lua` at the version of the app that runs. Earth has no updater for that file and the app
