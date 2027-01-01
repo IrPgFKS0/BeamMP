@@ -358,6 +358,10 @@ next to `start-server.bat`). In order it
    the time and the weather are kept, and the last 3 old files saved. If that fails the host starts with the old one;
 3. starts the host as usual, on the Earth map. `Map` in ServerConfig.toml stays what it was for `start-server.bat`.
 
+`start-earth-server-patched.bat` does the same with Earth's engine patches for Windows (shorter stutters at ground
+swaps, steadier game speed). Earth only patches a game that is already running, so its window closes once the mod is
+installed and opens again when the game runs; it closes with the game. Close an open Earth app before starting it.
+
 The app's folder is set at the top of `earth-update.ps1`. Keep every PC on the same Earth version. The launcher itself
 knows nothing about Earth.
 

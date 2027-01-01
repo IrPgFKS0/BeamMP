@@ -4,12 +4,16 @@
 #   2. puts the server plugin (Resources\Server\BeamNGEarth\main.lua) at the version of the app that runs. Earth has no
 #      updater for it and the app does not contain it, so that one file comes from Earth's GitHub, tag v<version>;
 #      it is the only thing this script downloads. Your G. settings are kept.
-#   -PutMapBack (after the host started): ServerConfig.toml gets its own Map back, for start-server.bat
+#   -AfterHost (once the host started): ServerConfig.toml gets its own Map back, for start-server.bat
+#   -Patches (start-earth-server-patched.bat): with Earth's engine patches. Earth writes them into the game's memory, but
+#      only when it finds the game running and was not started with --no-game. So step 1 closes the app again when the
+#      mod is installed, and -AfterHost starts it without --no-game once the game runs.
 # Exit code 0 = go on and start the host (also when the update did not work: the old plugin stays), 2 = do not start.
 param(
     [string]$EarthDir  = "C:\Users\modde\Downloads",   # where the BeamNG.Earth-<version>.exe files are
     [string]$ServerDir = "D:\BeamMP Server",
-    [switch]$PutMapBack,
+    [switch]$AfterHost,
+    [switch]$Patches,
     [string]$Version   = ""         # testing: sync the plugin to this version, do not touch the app
 )
 $ErrorActionPreference = "Stop"
@@ -56,6 +60,44 @@ function Start-Earth {
     if ($file) { return (Get-Content -LiteralPath $file -TotalCount 1).Trim() }
     Say "could not read the app's version" Yellow
     return ""
+}
+
+# The app is closed as with the X of its window, and ended if that takes over 20 s.
+function Stop-Earth {
+    $all = @(Get-Process -Name "BeamNG.Earth*" -ErrorAction SilentlyContinue)
+    foreach ($p in $all) { if ($p.MainWindowHandle -ne 0) { [void]$p.CloseMainWindow() } }
+    $end = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $end -and (Get-Process -Name "BeamNG.Earth*" -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
+    Get-Process -Name "BeamNG.Earth*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    while (Get-PortOwner) { Start-Sleep -Milliseconds 500 }
+}
+
+function Start-PatchedEarth {
+    Say "waiting for the game (click Play in BeamNG's launcher); then Earth starts again and patches it"
+    $gone = 0
+    while (-not (Get-Process -Name "BeamNG.drive.x64" -ErrorAction SilentlyContinue)) {
+        if (Get-Process -Name "BeamMP-Combined", "BeamNG.drive" -ErrorAction SilentlyContinue) { $gone = 0 } else { $gone++ }
+        if ($gone -ge 20) { Say "the host was closed before the game started" Yellow; return }
+        Start-Sleep -Milliseconds 500
+    }
+    $since = (Get-Date).ToUniversalTime()
+    $exe = Get-ChildItem $EarthDir -Filter "BeamNG.Earth-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    Say "the game runs: starting $($exe.Name) with its engine patches"
+    Start-Process -FilePath $exe.FullName -ArgumentList "--no-beammp", "--no-update-check"
+    # Earth writes one status file per patch.
+    $left = @("dtsmooth", "terfast", "cloudctl"); $end = (Get-Date).AddSeconds(120)
+    while ($left -and (Get-Date) -lt $end) {
+        Start-Sleep -Seconds 1
+        foreach ($n in @($left)) {
+            $f = Join-Path $env:LOCALAPPDATA "BeamNG\BeamNG.drive\current\temp\beamngEarth_$n.txt"
+            if (-not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).LastWriteTimeUtc -lt $since) { continue }
+            $line = "$(Get-Content -LiteralPath $f -Tail 1)"
+            Say "patch ${n}: $line" $(if ($line -match "not applied") { "Yellow" } else { "Green" })
+            $left = @($left | Where-Object { $_ -ne $n })
+        }
+    }
+    if ($left) { Say "no answer from: $($left -join ', ')" Yellow }
+    Start-Sleep -Seconds 10         # to read it before the window closes
 }
 
 function Sync-Plugin($v) {
@@ -108,8 +150,9 @@ function Restore-Map {
     Remove-Item -LiteralPath $MapNote
 }
 
-if ($PutMapBack) {
+if ($AfterHost) {
     try { Restore-Map } catch { Say "ServerConfig.toml keeps the Earth map: $($_.Exception.Message)" Yellow }
+    if ($Patches) { Start-PatchedEarth }
     exit 0
 }
 
@@ -119,10 +162,15 @@ try {
             Say "BeamNG or the BeamMP host is already running. Close it first." Red
             exit 2
         }
+        if ((Get-PortOwner) -and $Patches) {
+            Say "the Earth app is already open. Close its window and start this again: the patches need a fresh start of it." Yellow
+            exit 2
+        }
         Save-Map
         $Version = Start-Earth
     }
     if ($Version) { Sync-Plugin $Version } else { Say "the server plugin was not checked" Yellow }
+    if ($Patches) { Stop-Earth }
 } catch {
     Say "update not done: $($_.Exception.Message). Starting with the plugin that is there." Yellow
 }

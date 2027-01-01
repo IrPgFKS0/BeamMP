@@ -1,6 +1,24 @@
 # BeamMP LAN Fork — Release
 
-**Build:** mod `4.23.1-LAN p13h124` · combined host exe `p13h48` · **for BeamNG 0.40.5** (and 0.40.4)
+**Build:** mod `4.23.2-LAN p13h127` · combined host exe `p13h49` · **for BeamNG 0.41.0** (and 0.40.x)
+
+p13h127 + exe p13h49 (2027-01-01) needs BOTH the new `BeamMP.zip` and the new exe on every machine:
+
+- **Mods install before the game starts.** The host (`--combined`) takes them from its own `Resources/Client`; a client
+  started with `--server <host[:port]>` downloads them from that server. No game restart or reload for an updated mod.
+  Without `--server` a client installs them at the join, as before.
+- **BeamNG.Earth:** the copy its app keeps in `mods/unpacked/beamng_earth` stays on in multiplayer, so the server does
+  not need to send `beamng_earth.zip`. Every player needs the same Earth version. The unused port 47621 code is gone.
+- **Upstream:** mod v4.23.2 (BeamNG 0.41) and its chat formatting codes; launcher v2.8.1 (`--user-path` on Linux), and
+  Steam installed as a Snap is found (upstream #282).
+- Verified: smoke gate 17/17 on BeamNG 0.41; the mod transfer test on the Windows and the Linux launcher; a two-player
+  Earth session with a Windows p13h127 host and a Linux client still on p13h126. Not run yet: two machines both on this
+  build, and a Linux host.
+- Known: a Linux launcher started again within about a minute of closing can log `(Core) bind failed with error: 98`
+  until the system frees its port; it then goes on by itself. Older builds do the same.
+
+The notes of the earlier releases follow.
+
 
 p13h124 + exe p13h48 is the release after p13h123 (below): a way for client mods to keep vehicles on one PC, and
 three exe fixes, so it needs BOTH the new `BeamMP.zip` and the new exe (p13h48) on every machine. The smoke gate and a
