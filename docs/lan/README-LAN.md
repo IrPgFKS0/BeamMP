@@ -320,6 +320,15 @@ Note the host's LAN IP (e.g. `192.168.1.50`).
    local name, and launches BeamNG.
 3. In game: **Multiplayer → Direct Connect → `192.168.1.50:30814`**.
 
+**Installing the server's mods before the game starts** (launcher p13h49): start the launcher with
+`--server <host[:port]>`, for example `--server 192.168.1.50` (default port 30814). It downloads new and
+changed mods, removes the ones the server no longer has, then starts the game; you still join in-game as
+above. If the server does not answer within 5 s the game starts anyway. Without the flag, mods install when
+you join, as before, and an updated mod may need a game restart. The host needs no flag: `--combined` does
+the same from its own `Resources/Client`. Either way, zips in the game's `mods/multiplayer` that the server
+does not have are deleted, so keep your own mods elsewhere (`mods/` or `mods/unpacked/`). The server shows a
+short "left the server" line for such a download, because it is a connection that never joins.
+
 No login screen appears; players land directly in the server browser / Direct
 Connect view.
 
@@ -331,6 +340,12 @@ BeamNG.Earth 1.6.0-beta supports BeamMP natively. The fork works with it from mo
 combined host p13h46, with Earth 1.6.1-beta (checked against mod p13h113, 2026-10-24) and with
 Earth 1.7.1-beta (checked against mod p13h114 on BeamNG 0.40.4, 2026-10-29). Earth 1.7.2, 1.8.1 and
 the build served on 2026-11-12 pass the same checks; 1.7.2 ran a two-player session (2026-10-30).
+
+From mod p13h127 each player's own copy, which the Earth app installs in `mods/unpacked/beamng_earth` and
+updates, stays on in multiplayer. The server then does not need to send `beamng_earth.zip`: leave it out of
+`Resources/Client` once every player has p13h127 and the app. If the server still sends it, a player with
+their own active copy keeps using that, and a player without one gets the server's. Start the app without
+`--keep-mod`, or it does not install its copy. The server plugin (`main.lua`, step 2) is still needed.
 
 **On the host, once, while the host is stopped:**
 
@@ -345,8 +360,7 @@ the build served on 2026-11-12 pass the same checks; 1.7.2 ran a two-player sess
 3. Choose the map `/levels/beamng_earth/info.json`: set `Map` in ServerConfig.toml, or switch a
    running session with the `map /levels/beamng_earth/info.json` console command.
 4. Start the host. Server.log shows `[BeamNG.Earth] plugin loaded` (1.7.x: `plugin loaded (time
-   real, weather real)`) and `Combined host: server plugins see the host's own player at <LAN
-   address>`.
+   real, weather real)`).
 
 **On every machine:** run the BeamNG.Earth app of the same version as the server package (the
 Windows exe on the host, the Linux AppImage on LAN2). Start the BeamMP launcher first and wait
@@ -383,9 +397,6 @@ world, and the port is no longer needed.
   default) reached 406 km and its first far-field build took 14 minutes; "Fixed" at 20-100 km,
   and less grass, cut that work. Keep other heavy jobs (builds, encoders) off the host while
   playing: with two cars in the session they starved the host's physics.
-- If the host's LAN address is detected wrong (a VPN, several network adapters), set
-  `[General] HostAddress = "<LAN address>"` in ServerConfig.toml. The host logs a warning when a
-  player reaches it at a different address.
 
 ## Commands
 

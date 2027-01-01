@@ -11,7 +11,7 @@ local M = {}
 
 local serverMods = {} -- multiplayerModName1, multiplayerModName2
 local serverModDisplayNames = {} -- raw mod names for the UI (0.39 Vue current-server view)
-local whitelist = {"multiplayerbeammp", "beammp", "translations"} -- these mods won't be activated or deactivated
+local whitelist = {"multiplayerbeammp", "beammp", "translations", "beamng_earth"} -- LAN p13h127: + beamng_earth, the copy its own app installs and updates; these mods won't be activated or deactivated
 local hasMods = false
 -- LAN p13h109: local mods BeamMP turned off this session because the server serves its own copy of the
 -- same mod as 'multiplayer'..name (e.g. BeamNG.Earth: the app installs beamng_earth, an Earth server
@@ -52,6 +52,16 @@ local function isModWhitelisted(modName)
 	return false
 end
 
+-- LAN p13h127: the player's own copy of a whitelisted mod stays on in a session, so when the server sends the same mod
+-- its copy ('multiplayer'..name) stays off: never two versions of one mod mounted. A player without an own copy, or
+-- with it switched off, gets the server's as before.
+local function lanOwnCopyRuns(modname)
+	local own = string.lower(modname):match("^multiplayer(.+)$")
+	if not own or not isModWhitelisted(own) then return false end
+	local mod = core_modmanager.getModDB and core_modmanager.getModDB(own)
+	return mod ~= nil and mod.active == true and mod.dirname ~= "/mods/multiplayer/"
+end
+
 --- Check if a mod is allowed (Calls isModAllowed and isModWhitelist)
 -- If it is now allowed we disable it, if it is in the multiplayer folder we also delete it as this is maintained by BeamMP
 -- @param mod table The mod in question to check
@@ -63,6 +73,13 @@ local function checkMod(mod) --TODO: might have a flaw with repo mods as their n
 	local modWhitelisted = isModWhitelisted(modname)
 
 	if modWhitelisted then return end -- don't do anything with whitelisted mods
+	if lanOwnCopyRuns(modname) then -- LAN p13h127
+		if mod.active then
+			log('M', 'checkMod', "LAN: "..modname.." off, the player's own copy of it is active")
+			deactivateMod(modname)
+		end
+		return
+	end
 
 	if not modAllowed and mod.active then
 		log('W', 'checkMod', "This mod should not be running: "..modname)
@@ -170,7 +187,9 @@ local function loadServerMods()
 		local lanSkipped = 0
         for i = 1, amount, batchSize do
             for j = i, math.min(i + batchSize - 1, amount) do
-                if lanSkip and lanAlreadyLoaded(modsDir[j]) then -- LAN p13h115
+                if lanOwnCopyRuns(getModNameFromPath(modsDir[j])) then -- LAN p13h127: a new zip would be mounted beside it
+                    lanSkipped = lanSkipped + 1
+                elseif lanSkip and lanAlreadyLoaded(modsDir[j]) then -- LAN p13h115
                     lanSkipped = lanSkipped + 1
                 else
                     if lanSkip then lanBeforeReAdd(modsDir[j]) end
